@@ -260,6 +260,8 @@ def _process_playlist_sync(
                 try:
                     result = future.result()
                 except Exception as error:
+                    failed_title = task.song.get("title", "Unknown Track")
+                    print(f"Failed track: {failed_title}")
                     print(f"Error type: {type(error).__name__}")
                     print(f"Error message: {error}")
                     with manifest_lock:
