@@ -4,6 +4,7 @@ from datetime import datetime
 import os
 from pathlib import Path
 import threading
+import time
 
 from rich.console import Group
 from rich.live import Live
@@ -93,6 +94,9 @@ def _execute_sync_task(
             return "fail"
 
         song["status"] = "active"
+        if item_progress and item_task_id is not None:
+            item_progress.update(item_task_id, completed=100, total=100)
+            time.sleep(0.1)
         action = "META"
 
     if action == "META" and target_path.exists():
@@ -242,15 +246,16 @@ def _process_playlist_sync(
                     current_task: SyncTask = task,
                     current_task_id: int = item_task_id,
                 ) -> str:
-                    result = _execute_sync_task(
-                        current_task,
-                        flags,
-                        current_task.playlist_name,
-                        item_progress,
-                        current_task_id,
-                    )
-                    item_progress.remove_task(current_task_id)
-                    return result
+                    try:
+                        return _execute_sync_task(
+                            current_task,
+                            flags,
+                            current_task.playlist_name,
+                            item_progress,
+                            current_task_id,
+                        )
+                    finally:
+                        item_progress.remove_task(current_task_id)
 
                 future = executor.submit(run_task)
                 future_to_task[future] = task
@@ -260,14 +265,19 @@ def _process_playlist_sync(
                 try:
                     result = future.result()
                 except Exception as error:
-                    failed_title = task.song.get("title", "Unknown Track")
-                    print(f"Failed track: {failed_title}")
-                    print(f"Error type: {type(error).__name__}")
-                    print(f"Error message: {error}")
+                    ui.CONSOLE.print(
+                        f"[dim]Error type: {type(error).__name__}[/]"
+                    )
+                    ui.CONSOLE.print(f"[dim]Error message: {error}[/]")
                     with manifest_lock:
                         task.song["status"] = "DEAD"
                     result = "fail"
 
+                ui.render_sync_item_status(
+                    result,
+                    task.song.get("title", "Unknown Track"),
+                    task.action,
+                )
                 with manifest_lock:
                     if result == "success":
                         stats["dl" if task.action == "DL" else "meta"] += 1

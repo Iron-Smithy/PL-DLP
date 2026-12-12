@@ -132,3 +132,21 @@ def render_sync_summary(stats: dict, total_tasks: int, playlist_name: str):
             expand=False,
         )
     )
+
+
+def render_sync_item_status(
+    result: str, title: str, action: str
+) -> None:
+    """Render a concise status for one completed sync task."""
+    if result == "dead":
+        label = "[bold red][DEAD][/]"
+    elif result == "fail":
+        label = "[bold red][FAIL][/]"
+    elif result == "skip":
+        label = "[bold blue][SKIP][/]"
+    elif action == "DL":
+        label = "[bold green][DONE][/]"
+    else:
+        label = "[bold yellow][META][/]"
+
+    CONSOLE.print(f"{label}[dim] {title}[/]")
